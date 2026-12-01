@@ -1534,11 +1534,11 @@ check(not app.week_ranges and app.tt_weeks_e is None, "기본은 꺼짐: 수업 
 app.menu()
 app.update()
 LB2 = lambda: [w.cget("text") for w in walk(app.panel, []) if w.winfo_class() == "Label"]
-check(app.t("set_odd") in LB2() and app.t("week_now") not in LB2() and app.t("week_ranges") in LB2(),
-      "꺼져 있으면 설정에는 예전처럼 单/双 고르기만")
+check(app.t("set_odd") in LB2() and app.t("week_now") in LB2() and app.t("week_ranges") in LB2(),
+      "꺼져 있어도 설정에 주차 번호 조절과 单/双 고르기 둘 다 있음")
 app.set_week_ranges(True)
 app.update()
-check(app.t("week_now") in LB2() and app.t("set_odd") not in LB2(), "켜면 설정에 주차 번호 조절이 나옴")
+check(app.t("week_now") in LB2(), "켜도 설정에 주차 번호 조절이 나옴")
 app.menu()
 app.update()
 check(app.tt_weeks_e is not None, "켜면 수업 패널에 주차 범위 칸이 나옴")
@@ -1550,8 +1550,8 @@ check(app.tt["0-1"].get("weeks") == "1-8" and not app.item_on(app.tt["0-1"], app
 app.set_week_ranges(False)
 app.update()
 check(app.tt["0-1"].get("weeks") == "1-8" and app.item_on(app.tt["0-1"], app.today)
-      and app.week_no(app.today) is None and app.tt_weeks_e is None,
-      "끄면 범위를 무시하고(적어 둔 값은 그대로) 칸도 사라짐")
+      and app.week_no(app.today) == 10 and app.tt_weeks_e is None,
+      "끄면 수업 범위는 무시하고(주차 번호 표시는 유지, 적어 둔 범위도 그대로) 칸만 사라짐")
 app.tt_room.insert(0, "R1")
 app.tt_commit()
 check(app.tt["0-1"].get("weeks") == "1-8" and app.tt["0-1"]["room"] == "R1",
@@ -1560,6 +1560,53 @@ app.destroy()
 app, d = fresh(conf={"lang": "en"}, files={"timetable.json": {
     "0-1": {"title": "Half", "room": "", "color": deskcal.PALETTE[0], "week": "all", "weeks": "1-8"}}})
 check(app.week_ranges, "이미 주차 범위가 있는 시간표면 스스로 켜짐")
+app.destroy()
+
+print("\n== 과목별 커스텀 DDL · 주차 번호 상시 표시 ==")
+app, d = fresh(conf={"lang": "ko"}, files={"timetable.json": {
+    "0-1": {"title": "선형대수", "room": "二教101", "color": deskcal.PALETTE[0], "week": "all"}}})
+app.set_week_no(12)
+app.set_view("cal")
+app.update()
+LB_CAL = lambda: [w.cget("text") for w in walk(app.panel, []) if w.winfo_class() == "Label"]
+check(any("12주차" in t for t in LB_CAL()), "달력 날짜 패널에도 몇 주차인지 뜸")
+app.set_compact()
+app.update()
+check("12주차" in app.title_text(), "컴팩트 모드 제목에도 몇 주차인지 뜸")
+app.set_size(app.size_idx)
+app.set_view("tt")
+app.tt_sel = (0, 1)
+app.render()
+app.update()
+app.add_custom_ddl()
+app.update()
+check(len(app.custom_e) == 1, "+ DDL 추가를 누르면 새 입력 줄이 생김")
+cid, ne, te = app.custom_e[0]
+ne.insert(0, "Pre")
+te.insert(0, "오후 3시")
+ddl_day = app.today + dt.timedelta(days=4)
+app.set_custom_date(0, ddl_day)
+app.update()
+saved_c = app.courses.get("선형대수", {}).get("custom", [])
+check(len(saved_c) == 1 and saved_c[0]["name"] == "Pre"
+      and saved_c[0]["date"] == ddl_day.isoformat() and saved_c[0]["time"] == "15:00",
+      "커스텀 DDL(이름·날짜·시각)이 courses.json 에 저장됨")
+check(any(k == "c:" + cid and t == "선형대수" for k, t, _ in app.exams_on(ddl_day)),
+      "커스텀 DDL이 해당 날짜 시험·과제 목록에 뜸")
+check(any("Pre · 선형대수" in r[1] for r in app.upcoming_rows()),
+      "커스텀 DDL이 다가오는 일정에 뜸")
+ics_txt = deskcal.build_ics(app.events, app.series, app.courses, app.tt, app.periods,
+                            app.anchor(), app.today, lambda k: app.t("exam_" + k))
+check("Pre · 선형대수" in ics_txt, "커스텀 DDL이 .ics 내보내기에도 포함됨")
+app.toggle_exam("선형대수", "c:" + cid)
+check(app.exam_done("선형대수", "c:" + cid)
+      and not any("Pre · 선형대수" in r[1] for r in app.upcoming_rows()),
+      "커스텀 DDL 완료 체크 시 다가오는 일정에서 빠짐")
+app.undo()
+check(not app.exam_done("선형대수", "c:" + cid), "Ctrl+Z 로 커스텀 DDL 완료 취소")
+app.del_custom_ddl(0)
+app.update()
+check(not app.courses.get("선형대수", {}).get("custom"), "× 를 누르면 커스텀 DDL이 삭제됨")
 app.destroy()
 
 # ------------------------------------------------------------------

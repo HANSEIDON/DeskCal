@@ -28,7 +28,7 @@ import zipfile
 import zlib
 from tkinter import filedialog
 
-__version__ = "1.3.2"
+__version__ = "1.3.3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, "frozen", False) or "__compiled__" in globals()   # exe(Nuitka/PyInstaller)
 RES_DIR = getattr(sys, "_MEIPASS", HERE)        # 함께 묶인 파일(글꼴·seeds)이 있는 곳
@@ -507,10 +507,11 @@ def pick_font(root, lang):
 TEXT = {
     "ko": {
         "lang_name": "한국어",
-        "week_ranges": "주차 범위 쓰기 (반 학기 수업 · 주차 번호)",
+        "week_ranges": "주차 범위 쓰기 (반 학기 수업 1-8)",
         "part_am": "오전", "part_pm": "오후", "part_eve": "저녁",
         "week_n": "{n}주차", "week_now": "이번 주 (학기 몇 번째 주인지)",
-        "week_unset_hint": "+ 를 눌러 이번 주가 몇 주차인지 정하면 '1-8주' 같은 주차 범위가 맞게 표시돼요.",
+        "week_unset_hint": "+ 를 눌러 이번 주가 몇 주차인지 정할 수 있어요.",
+        "ddl_add": "+ DDL 추가", "ddl_hint": "예: Pre, 보고서",
         "weeks_hint": "예: 1-8 또는 1,3,5 · 비우면 학기 내내",
         "week_bad": "주차를 읽지 못했어요 (예: 1-8 또는 1,3,5)",
         "week_need_no": "주차 범위를 쓰려면 설정에서 이번 주가 몇 주차인지 정해 주세요.",
@@ -617,10 +618,11 @@ TEXT = {
     },
     "en": {
         "lang_name": "English",
-        "week_ranges": "Week ranges (half-semester classes, week numbers)",
+        "week_ranges": "Week ranges (half-semester classes 1-8)",
         "part_am": "Morning", "part_pm": "Afternoon", "part_eve": "Evening",
         "week_n": "Week {n}", "week_now": "This week (week of the semester)",
-        "week_unset_hint": "Press + to set which week of the semester this is, so week ranges like 1-8 show correctly.",
+        "week_unset_hint": "Press + to set which week of the semester this is.",
+        "ddl_add": "+ Add DDL", "ddl_hint": "e.g. Pre, Essay",
         "weeks_hint": "e.g. 1-8 or 1,3,5 · blank = all semester",
         "week_bad": "Couldn't read the weeks (e.g. 1-8 or 1,3,5)",
         "week_need_no": "To use week ranges, set this week's number in settings.",
@@ -728,10 +730,11 @@ TEXT = {
     },
     "zh": {
         "lang_name": "中文",
-        "week_ranges": "使用周次范围（半学期课程 · 周次编号）",
+        "week_ranges": "使用周次范围（半学期课程 1-8）",
         "part_am": "上午", "part_pm": "下午", "part_eve": "晚上",
         "week_n": "第{n}周", "week_now": "本周（学期第几周）",
-        "week_unset_hint": "点 + 设置本周是第几周，“1-8周”这类周次范围才能正确显示。",
+        "week_unset_hint": "点 + 可设置本周是第几周。",
+        "ddl_add": "+ 添加 DDL", "ddl_hint": "如 Pre、小论文",
         "weeks_hint": "如 1-8 或 1,3,5 · 留空 = 整学期",
         "week_bad": "周次格式有误（如 1-8 或 1,3,5）",
         "week_need_no": "要使用周次范围，请先在设置里设定本周是第几周。",
@@ -1794,6 +1797,17 @@ def build_ics(events, series, courses, tt, periods, odd_monday, today, exam_name
             name = "%s · %s" % (exam_name(k), title)
             add("x|%s|%s" % (title, k), name if is_time(note) or not note else
                 "%s (%s)" % (name, note), day, note if is_time(note) else "")
+        for c in info.get("custom") or []:
+            if not isinstance(c, dict):
+                continue
+            day = parse_date(c.get("date", ""))
+            if not day:
+                continue
+            note = c.get("time", "")
+            cname = (c.get("name") or "").strip() or "DDL"
+            name = "%s · %s" % (cname, title)
+            add("x|%s|c:%s" % (title, c.get("id", cname)), name if is_time(note) or not note else
+                "%s (%s)" % (name, note), day, note if is_time(note) else "")
     # 수업: 이번 주부터 기말 시험 날(없으면 18주 뒤)까지 매주.
     # 주차 범위가 있고 第1周를 알면 그 주들만 하나씩 적는다.
     last = max([d for d in finals if d >= today] or [today + dt.timedelta(weeks=18)])
@@ -1974,8 +1988,10 @@ class DeskCal(tk.Tk):
         self._tt_base = set()
         self._draft = None
         self.exam_e = {}
-        self._exam_loaded = ("", {})
+        self.custom_e = []
+        self._exam_loaded = ("", {}, [])
         self.exam_vals = {k: ["", ""] for k in EXAM_KEYS}
+        self.exam_custom = []
         self._picker = self._picker_anchor = self._tip = None
         self._tip_job = self._status_job = None
         self._last_fg = user32.GetForegroundWindow()   # '앞 창이 바뀜' 판정의 기준점
@@ -2195,8 +2211,8 @@ class DeskCal(tk.Tk):
         self.render()
 
     def week_no(self, d):
-        """그 날이 학기 몇 번째 주인지. 第1周를 모르거나 주차 범위를 쓰지 않으면 None."""
-        w1 = self.week1() if self.week_ranges else None
+        """그 날이 학기 몇 번째 주인지. 第1周를 정해 두지 않았으면 None."""
+        w1 = self.week1()
         return None if not w1 else (self.monday_of(d) - w1).days // 7 + 1
 
     def is_odd_week(self, d):
@@ -2208,11 +2224,12 @@ class DeskCal(tk.Tk):
     def week_label(self, d):
         par = self.t("odd") if self.is_odd_week(d) else self.t("even")
         n = self.week_no(d)
-        return "%s · %s" % (self.t("week_n", n=n), par) if n is not None and n >= 1 else par
+        return "%s · %s" % (self.t("week_n", n=n), par) if n is not None and 1 <= n <= 30 else par
 
     def item_on(self, it, day):
         """그 날이 든 주에 이 수업이 있는지 (单/双周 + 주차 범위)."""
-        return item_active(it, self.is_odd_week(day), self.week_no(day))
+        return item_active(it, self.is_odd_week(day),
+                           self.week_no(day) if self.week_ranges else None)
 
     def set_week_no(self, n):
         """이번 주를 第n周로 정한다. 单/双은 주차 번호의 홀짝을 따른다."""
@@ -2224,7 +2241,7 @@ class DeskCal(tk.Tk):
 
     def step_week(self, delta):
         n = self.week_no(self.today)
-        if n is None:                          # 처음: 지금의 单/双에 맞는 번호에서 시작
+        if n is None or n < 1 or n > 30:        # 처음 또는 학기 범위 밖: 지금의 单/双에 맞는 번호에서 시작
             n = 1 if self.is_odd_week(self.today) else 2
             delta = 0
         self.set_week_no(n + delta)
@@ -3064,7 +3081,11 @@ class DeskCal(tk.Tk):
 
     def render(self):
         if self.compact:
-            self.set_title(self.day_title(self.selected))
+            wn = self.week_no(self.selected)
+            t = self.day_title(self.selected)
+            if wn is not None and 1 <= wn <= 30:
+                t = "%s · %s" % (t, self.t("week_n", n=wn))
+            self.set_title(t)
         elif self.view == "tt":
             self.set_title(self.t("tt_title", wk=self.week_label(self.today)))
         else:
@@ -3093,7 +3114,7 @@ class DeskCal(tk.Tk):
         marks, bands = [], []
         for kind, title, _ in self.exams_on(day):
             marks.append(("sq", self.dot_color(self.course_color(title)),
-                          "%s · %s" % (self.t("exam_%s_s" % kind), title),
+                          "%s · %s" % (self.exam_label(title, kind, short=True), title),
                           self.exam_done(title, kind)))
         for it in self.events.get(key_of(day), []):
             marks.append(("dot", self.dot_color(it.get("color", PALETTE[0])),
@@ -4043,8 +4064,17 @@ class DeskCal(tk.Tk):
         # ----- 시험 · 과제 (과목 단위로 저장되어 같은 과목 칸끼리 공유된다) -----
         tk.Frame(self.panel, bg=LINE, height=1).pack(fill="x", pady=(self.px(14),
                                                                     self.px(10)))
-        tk.Label(self.panel, text=self.t("exams"), bg=CARD, fg=FG, font=self.f(12, True),
-                 anchor="w").pack(fill="x", pady=(0, self.px(6)))
+        ehdr = tk.Frame(self.panel, bg=CARD)
+        ehdr.pack(fill="x", pady=(0, self.px(6)))
+        tk.Label(ehdr, text=self.t("exams"), bg=CARD, fg=FG, font=self.f(12, True),
+                 anchor="w").pack(side="left")
+        self.exam_status_lbl = tk.Label(ehdr, text="", bg=CARD, fg=OK, font=self.f(10))
+        self.exam_status_lbl.pack(side="left", padx=(self.px(8), 0))
+        self.ddl_add_btn = tk.Label(ehdr, text=self.t("ddl_add"), bg=CARD, fg=ACCENT,
+                                    font=self.f(10, True), cursor="hand2")
+        self.ddl_add_btn.bind("<Button-1>", lambda e: self.add_custom_ddl())
+        self.ddl_add_btn.bind("<Enter>", lambda e: e.widget.config(fg=FG), add="+")
+        self.ddl_add_btn.bind("<Leave>", lambda e: e.widget.config(fg=ACCENT), add="+")
         cur_title = ((draft.get("title") if draft else it.get("title", "")) or "").strip()
         info = self.courses.get(cur_title, {})
         # 지금 화면에 보여주는 값. 날짜는 달력에서 고르므로 'YYYY-MM-DD' 로만 들고 있다.
@@ -4054,59 +4084,169 @@ class DeskCal(tk.Tk):
             tv = draft.get(k + "_time") if draft else None
             self.exam_vals[k] = [dv if dv is not None else info.get(k + "_date", ""),
                                  tv if tv is not None else info.get(k + "_time", "")]
+        raw_c = draft.get("custom") if (draft and "custom" in draft) else (info.get("custom") or [])
+        self.exam_custom = [
+            {"id": str(c.get("id") or "c%d" % i), "name": str(c.get("name") or ""),
+             "date": str(c.get("date") or ""), "time": str(c.get("time") or "")}
+            for i, c in enumerate(raw_c) if isinstance(c, dict)]
         # 어떤 과목의 정보를 불러왔는지 기억해 두고, 저장할 때 이것과 비교해
         # '사용자가 실제로 고쳤는지'를 판단한다. (빈 칸 = 지움 으로 보면 안 된다)
         self._exam_loaded = (cur_title,
                              {k: (info.get(k + "_date", ""), info.get(k + "_time", ""))
-                              for k in EXAM_KEYS})
+                              for k in EXAM_KEYS},
+                             self.custom_snapshot(info.get("custom") or []))
         self.exam_box = tk.Frame(self.panel, bg=CARD)
         self.exam_box.pack(fill="x")
         self.build_exams()
 
-    def build_exams(self):
+    @staticmethod
+    def custom_snapshot(items):
+        return [(str(c.get("id") or ""), str(c.get("name") or "").strip(),
+                 str(c.get("date") or ""), str(c.get("time") or ""))
+                for c in items if isinstance(c, dict)
+                and (c.get("date") or (c.get("name") or "").strip())]
+
+    def _date_btn(self, parent, d_iso, on_pick):
+        """시험·DDL 날짜 선택 버튼 (D-day 배지 포함)."""
+        d = parse_date(d_iso)
+        box = tk.Frame(parent, bg=SUNK, cursor="hand2")
+        db = tk.Label(box, text=self.btn_date(d) if d else self.t("pick_date"),
+                      bg=SUNK, fg=FG if d else DIM, font=self.f(12), anchor="w",
+                      padx=self.px(8), pady=self.px(6), cursor="hand2")
+        db.pack(side="left", fill="x", expand=True)
+        parts = [box, db]
+        if d:
+            pl = self.pill(box, d)
+            pl.pack(side="right", padx=(0, self.px(6)))
+            parts.append(pl)
+        for w in parts:
+            w.bind("<Button-1>", lambda e, a=box, cur=d_iso: self.open_picker(
+                a, parse_date(cur), on_pick))
+        self.hover_group(parts, [box, db], SUNK, LINE)
+        self.tip(box, self.t("tip_date"))
+        return box, db
+
+    def build_exams(self, focus_last=False):
+        cv = self._scroll
+        keep = None
+        if cv is not None and cv.winfo_exists():
+            try:
+                keep = cv.yview()[0]
+                cv._pending_y = None
+            except tk.TclError:
+                pass
         for w in self.exam_box.winfo_children():
             w.destroy()
         self.exam_e = {}
+        self.custom_e = []
+        add_btn = getattr(self, "ddl_add_btn", None)
         if not self.tt_title.get().strip():
+            if add_btn is not None and add_btn.winfo_exists():
+                add_btn.pack_forget()
             tk.Label(self.exam_box, text=self.t("exams_need_title"), bg=CARD, fg=DIM,
                      font=self.f(11), anchor="w", justify="left",
                      wraplength=self.panel_w - self.px(4)).pack(fill="x")
             return
+        if add_btn is not None and add_btn.winfo_exists():
+            add_btn.pack(side="right")
         g = tk.Frame(self.exam_box, bg=CARD)
         g.pack(fill="x")
         g.columnconfigure(1, weight=1)
         for row, k in enumerate(EXAM_KEYS):
             d_iso, tm = self.exam_vals[k]
-            d = parse_date(d_iso)
             tk.Label(g, text=self.t("exam_" + k), bg=CARD, fg=FG, font=self.f(11),
                      anchor="w").grid(row=row, column=0, sticky="w",
                                       padx=(0, self.px(10)), pady=self.px(4))
-            # 날짜 칸 = 누르면 달력이 뜨는 버튼. D-day 배지는 칸 안쪽 오른쪽에 넣어
-            # 따로 자리를 차지하지 않게 한다 (좁은 크기에서 날짜 글자가 잘리던 문제).
-            box = tk.Frame(g, bg=SUNK, cursor="hand2")
+            box, db = self._date_btn(g, d_iso, lambda d2, k2=k: self.set_exam_date(k2, d2))
             box.grid(row=row, column=1, sticky="ew", pady=self.px(3))
-            db = tk.Label(box, text=self.btn_date(d) if d else self.t("pick_date"),
-                          bg=SUNK, fg=FG if d else DIM, font=self.f(12), anchor="w",
-                          padx=self.px(8), pady=self.px(6), cursor="hand2")
-            db.pack(side="left", fill="x", expand=True)
-            parts = [box, db]
-            if d:
-                pl = self.pill(box, d)
-                pl.pack(side="right", padx=(0, self.px(6)))
-                parts.append(pl)
-            for w in parts:
-                w.bind("<Button-1>", lambda e, kk=k, a=box: self.open_picker(
-                    a, parse_date(self.exam_vals[kk][0]),
-                    lambda d2, k2=kk: self.set_exam_date(k2, d2)))
-            self.hover_group(parts, [box, db], SUNK, LINE)
-            self.tip(box, self.t("tip_date"))
-            te = self.hint_entry(g, 12, self.t("time_hint"), width=9)
+            te = self.hint_entry(g, 12, self.t("time_hint"), width=8)
             te.insert(0, self.note_out(tm))
             te.grid(row=row, column=2, padx=(self.px(6), 0), ipady=self.px(6), pady=self.px(3))
             te.bind("<Return>", lambda _: self.tt_commit())
             te.bind("<FocusOut>", lambda _: self.tt_commit(), add="+")
             self.tip(te, self.t("tip_time"))
             self.exam_e[k] = (db, te)
+
+        for idx, item in enumerate(self.exam_custom):
+            card = tk.Frame(self.exam_box, bg=CARD)
+            card.pack(fill="x", pady=(self.px(8), 0))
+            top = tk.Frame(card, bg=CARD)
+            top.pack(fill="x", pady=(0, self.px(3)))
+            ne = self.hint_entry(top, 12, self.t("ddl_hint"))
+            ne.insert(0, item["name"])
+            ne.pack(side="left", fill="x", expand=True, ipady=self.px(6))
+            ne.bind("<Return>", lambda _: self.tt_commit())
+            ne.bind("<FocusOut>", lambda _: self.tt_commit(), add="+")
+            xb = tk.Label(top, text="×", bg=CARD, fg=DIM, font=self.f(12),
+                          padx=self.px(6), cursor="hand2")
+            xb.pack(side="right")
+            xb.bind("<Button-1>", lambda e, i2=idx: self.del_custom_ddl(i2))
+            xb.bind("<Enter>", lambda e: e.widget.config(fg=URGENT), add="+")
+            xb.bind("<Leave>", lambda e: e.widget.config(fg=DIM), add="+")
+
+            bot = tk.Frame(card, bg=CARD)
+            bot.pack(fill="x")
+            box, _ = self._date_btn(bot, item["date"],
+                                    lambda d2, i2=idx: self.set_custom_date(i2, d2))
+            box.pack(side="left", fill="x", expand=True, pady=self.px(2))
+            te = self.hint_entry(bot, 12, self.t("time_hint"), width=8)
+            te.insert(0, self.note_out(item["time"]))
+            te.pack(side="right", padx=(self.px(6), 0), ipady=self.px(6), pady=self.px(2))
+            te.bind("<Return>", lambda _: self.tt_commit())
+            te.bind("<FocusOut>", lambda _: self.tt_commit(), add="+")
+            self.tip(te, self.t("tip_time"))
+            self.custom_e.append((item["id"], ne, te))
+
+        if focus_last and self.custom_e:
+            self.custom_e[-1][1].focus_set()
+
+        if cv is not None and cv.winfo_exists():
+            target_y = 1.0 if focus_last else (keep or 0.0)
+            cv._pending_y = target_y
+            self.panel_host.update_idletasks()
+            b = cv.bbox("all")
+            if b:
+                cv.config(scrollregion=(0, 0, b[2], b[3]))
+            cv.yview_moveto(target_y)
+            cv.after_idle(lambda: cv.winfo_exists() and cv.yview_moveto(target_y))
+            if getattr(cv, "_sync", None):
+                cv._sync()
+
+    def _sync_custom_from_entries(self):
+        for idx, (cid, ne, te) in enumerate(self.custom_e):
+            if idx >= len(self.exam_custom):
+                break
+            try:
+                self.exam_custom[idx]["name"] = ne.get().strip()
+                raw = self.note_in(te.get().strip())
+                tm = parse_time(raw)
+                self.exam_custom[idx]["time"] = tm if tm is not None else raw
+            except tk.TclError:
+                pass
+
+    def add_custom_ddl(self):
+        self._sync_custom_from_entries()
+        used = {c["id"] for c in self.exam_custom}
+        n = 1
+        while ("c%d" % n) in used:
+            n += 1
+        self.exam_custom.append({"id": "c%d" % n, "name": "", "date": "", "time": ""})
+        self.build_exams(focus_last=True)
+
+    def del_custom_ddl(self, idx):
+        self._sync_custom_from_entries()
+        if 0 <= idx < len(self.exam_custom):
+            item = self.exam_custom.pop(idx)
+            if item.get("date") or (item.get("name") or "").strip():
+                self.tt_commit()
+            self.build_exams()
+
+    def set_custom_date(self, idx, d):
+        self._sync_custom_from_entries()
+        if 0 <= idx < len(self.exam_custom):
+            self.exam_custom[idx]["date"] = d.isoformat() if d else ""
+            self.tt_commit()
+            self.build_exams()
 
     def hover_group(self, triggers, paint, idle, hot):
         """여러 위젯을 한 덩어리처럼 강조한다. 안쪽 위젯으로 옮겨 갈 때 깜빡이지 않게."""
@@ -4151,24 +4291,32 @@ class DeskCal(tk.Tk):
         except tk.TclError:
             return
         had_exams = bool(self.exam_e)
-        loaded_title, loaded_vals = self._exam_loaded
+        loaded_title, loaded_vals, loaded_custom = self._exam_loaded
         changed = False
-        if title != loaded_title and self.exam_values() == loaded_vals:
+        cur_custom = self.custom_snapshot(self.exam_custom)
+        if title != loaded_title and self.exam_values() == loaded_vals and cur_custom == loaded_custom:
             if title in self.courses:
                 info = self.courses.get(title, {})
                 new_vals = {k: (info.get(k + "_date", ""), info.get(k + "_time", ""))
                             for k in EXAM_KEYS}
-                changed = new_vals != self.exam_values()
+                new_custom = [
+                    {"id": str(c.get("id") or "c%d" % i), "name": str(c.get("name") or ""),
+                     "date": str(c.get("date") or ""), "time": str(c.get("time") or "")}
+                    for i, c in enumerate(info.get("custom") or []) if isinstance(c, dict)]
+                new_snap = self.custom_snapshot(new_custom)
+                changed = new_vals != self.exam_values() or new_snap != cur_custom
                 self.exam_vals = {k: list(v) for k, v in new_vals.items()}
-                self._exam_loaded = (title, new_vals)
+                self.exam_custom = new_custom
+                self._exam_loaded = (title, new_vals, new_snap)
             elif not loaded_title or any(it.get("title") == loaded_title
                                          for _, it in all_items(self.tt)):
                 new_vals = {k: ("", "") for k in EXAM_KEYS}
-                changed = new_vals != self.exam_values()
+                changed = new_vals != self.exam_values() or bool(cur_custom)
                 self.exam_vals = {k: list(v) for k, v in new_vals.items()}
-                self._exam_loaded = (title, new_vals)
+                self.exam_custom = []
+                self._exam_loaded = (title, new_vals, [])
             else:
-                self._exam_loaded = (title, loaded_vals)
+                self._exam_loaded = (title, loaded_vals, loaded_custom)
         # 한 글자 칠 때마다 다시 그리지 않는다: 값이 바뀌었거나, 과목명이
         # 생기거나 없어져서 칸을 열고 닫아야 할 때만.
         if changed or bool(title) != had_exams:
@@ -4184,6 +4332,8 @@ class DeskCal(tk.Tk):
             return None
         for k in EXAM_KEYS:
             d[k + "_date"], d[k + "_time"] = self.exam_vals[k]
+        self._sync_custom_from_entries()
+        d["custom"] = [dict(c) for c in self.exam_custom]
         return d
 
     def tt_commit(self):
@@ -4204,6 +4354,19 @@ class DeskCal(tk.Tk):
                 te.delete(0, "end")
                 te.insert(0, tm)                # 14시 → 14:00
             self.exam_vals[k][1] = tm if tm is not None else raw
+        for idx, (cid, ne, te) in enumerate(self.custom_e):
+            if idx >= len(self.exam_custom):
+                break
+            try:
+                self.exam_custom[idx]["name"] = ne.get().strip()
+                raw = self.note_in(te.get().strip())
+                tm = parse_time(raw)
+                if tm and raw != tm:
+                    te.delete(0, "end")
+                    te.insert(0, tm)
+                self.exam_custom[idx]["time"] = tm if tm is not None else raw
+            except tk.TclError:
+                pass
         bad_weeks = False
         try:                                    # 주차 범위: 읽을 수 있으면 '1-8' 꼴로 정리한다
             if self.tt_weeks_e is None:
@@ -4276,7 +4439,9 @@ class DeskCal(tk.Tk):
                                != (item_core(self.tt[k]) if self.tt.get(k) else None)
                                for k in keys)
         vals = self.exam_values()
-        exam_changed = bool(title) and vals != self._exam_loaded[1]
+        custom_snap = self.custom_snapshot(self.exam_custom)
+        exam_changed = bool(title) and (vals != self._exam_loaded[1]
+                                        or custom_snap != self._exam_loaded[2])
         if not cell_changed and not exam_changed:
             if bad_weeks:
                 try:
@@ -4313,17 +4478,32 @@ class DeskCal(tk.Tk):
                     info[k + "_date"], info[k + "_time"] = dv, tv
                     if old.get(k + "_done") and old.get(k + "_date") == dv:
                         info[k + "_done"] = True
+            old_c = {str(c.get("id") or ""): c for c in (old.get("custom") or [])
+                     if isinstance(c, dict)}
+            saved_c = []
+            for cid, cname, dv, tv in custom_snap:
+                entry = {"id": cid, "name": cname, "date": dv, "time": tv}
+                oc = old_c.get(cid)
+                if oc and oc.get("done") and oc.get("date") == dv:
+                    entry["done"] = True
+                saved_c.append(entry)
+            if saved_c:
+                info["custom"] = saved_c
             if info:
                 self.courses[title] = info
             else:
                 self.courses.pop(title, None)
             cs_changed = True
-            self._exam_loaded = (title, vals)
+            self._exam_loaded = (title, vals, custom_snap)
         elif cs_changed and title in self.courses:
-            self._exam_loaded = (title, vals)
+            self._exam_loaded = (title, vals, custom_snap)
 
         if cs_changed:
             self.save_courses()
+            elbl = getattr(self, "exam_status_lbl", None)
+            if elbl is not None and elbl.winfo_exists():
+                elbl.config(text="✓ " + self.t("saved"))
+                self.after(3000, lambda: elbl.winfo_exists() and elbl.config(text=""))
         self.cleanup_orphan_courses()
         self.draw_tt()
         if self.tt.get(key):
@@ -4476,6 +4656,10 @@ class DeskCal(tk.Tk):
                 cs_changed = True
         if cs_changed:
             self.save_courses()
+            elbl = getattr(self, "exam_status_lbl", None)
+            if elbl is not None and elbl.winfo_exists():
+                elbl.config(text="✓ " + self.t("saved"))
+                self.after(3000, lambda: elbl.winfo_exists() and elbl.config(text=""))
         self.render()
         self.set_status("deleted")
 
@@ -4564,6 +4748,9 @@ class DeskCal(tk.Tk):
                 n = (d - self.today).days
                 sub = (self.t("dday_today") if n == 0 else
                        ("D%+d" % -n if n < 0 else "D-%d" % n))
+                wn = self.week_no(d)
+                if wn is not None and 1 <= wn <= 30:
+                    sub = "%s · %s" % (sub, self.week_label(d))
             tk.Label(self.panel, bg=CARD, fg=FG, font=self.f(14 if span else 16, True),
                      anchor="w", text=self.fit(title, self.fpx(14 if span else 16),
                                                self.panel_w, True)).pack(fill="x")
@@ -4706,16 +4893,40 @@ class DeskCal(tk.Tk):
                 if d and v != d.isoformat():
                     info[k + "_date"] = d.isoformat()
                     changed += 1
+            for c in info.get("custom") or []:
+                if not isinstance(c, dict):
+                    continue
+                v = c.get("date")
+                d = parse_date(v) if v else None
+                if d and v != d.isoformat():
+                    c["date"] = d.isoformat()
+                    changed += 1
         if changed and self.cs_ok:
             save_json(COURSE_FILE, self.courses)
             log("시험 날짜 %d개를 연도가 붙은 형식으로 정리" % changed)
 
+    def exam_label(self, title, kind, short=False):
+        if kind.startswith("c:"):
+            cid = kind[2:]
+            for c in self.courses.get(title, {}).get("custom") or []:
+                if isinstance(c, dict) and str(c.get("id") or "") == cid:
+                    return (c.get("name") or "").strip() or "DDL"
+            return "DDL"
+        return self.t("exam_%s%s" % (kind, "_s" if short else ""))
+
     def exams_on(self, day):
         """그 날의 시험·과제 마감 [(종류, 과목, 시간)]. courses.json 을 그대로 읽으므로
         시간표에서 고치면 달력에도 바로 반영된다."""
-        return [(k, title, info.get(k + "_time", ""))
-                for title, info in sorted(self.courses.items()) for k in EXAM_KEYS
-                if parse_date(info.get(k + "_date", "")) == day]
+        out = []
+        for title, info in sorted(self.courses.items()):
+            for k in EXAM_KEYS:
+                if parse_date(info.get(k + "_date", "")) == day:
+                    out.append((k, title, info.get(k + "_time", "")))
+            for i, c in enumerate(info.get("custom") or []):
+                if isinstance(c, dict) and parse_date(c.get("date", "")) == day:
+                    cid = str(c.get("id") or "c%d" % i)
+                    out.append(("c:" + cid, title, c.get("time", "")))
+        return out
 
     def course_color(self, title):
         for _, it in all_items(self.tt):
@@ -4764,17 +4975,34 @@ class DeskCal(tk.Tk):
         return c
 
     def exam_done(self, title, kind):
-        return bool(self.courses.get(title, {}).get(kind + "_done"))
+        info = self.courses.get(title, {})
+        if kind.startswith("c:"):
+            cid = kind[2:]
+            for c in info.get("custom") or []:
+                if isinstance(c, dict) and str(c.get("id") or "") == cid:
+                    return bool(c.get("done"))
+            return False
+        return bool(info.get(kind + "_done"))
 
     def toggle_exam(self, title, kind):
         info = self.courses.get(title)
         if info is None:
             return
         self.push_undo()
-        if info.get(kind + "_done"):
-            info.pop(kind + "_done", None)
+        if kind.startswith("c:"):
+            cid = kind[2:]
+            for c in info.get("custom") or []:
+                if isinstance(c, dict) and str(c.get("id") or "") == cid:
+                    if c.get("done"):
+                        c.pop("done", None)
+                    else:
+                        c["done"] = True
+                    break
         else:
-            info[kind + "_done"] = True
+            if info.get(kind + "_done"):
+                info.pop(kind + "_done", None)
+            else:
+                info[kind + "_done"] = True
         self.save_courses()
         self.render()
 
@@ -4790,7 +5018,7 @@ class DeskCal(tk.Tk):
         if tm:
             tk.Label(row, text=tm, bg=CARD, fg=DIM if done else MUTED, font=self.f(11)
                      ).pack(side="right", padx=(self.px(4), self.px(8)))
-        lab = tk.Label(row, text="%s · %s" % (self.t("exam_" + kind), title), bg=CARD,
+        lab = tk.Label(row, text="%s · %s" % (self.exam_label(title, kind), title), bg=CARD,
                        fg=DIM if done else FG, font=self.f(13, not done, strike=done),
                        anchor="w", justify="left", cursor="hand2",
                        wraplength=self.panel_w - self.px(90), pady=self.px(4))
@@ -5029,6 +5257,15 @@ class DeskCal(tk.Tk):
                     rows.append((d, "%s · %s" % (self.t("exam_%s_s" % k), title),
                                  self.note_out(info.get(k + "_time", "")),
                                  self.course_color(title), info.get(k + "_time", "")))
+            for c in info.get("custom") or []:
+                if not isinstance(c, dict):
+                    continue
+                d = parse_date(c.get("date", ""))
+                if d and d >= self.today and not c.get("done"):
+                    cname = (c.get("name") or "").strip() or "DDL"
+                    rows.append((d, "%s · %s" % (cname, title),
+                                 self.note_out(c.get("time", "")),
+                                 self.course_color(title), c.get("time", "")))
         rows.sort(key=lambda r: (r[0], r[4] or ""))
         return [r[:4] for r in rows]
 
@@ -5116,6 +5353,10 @@ class DeskCal(tk.Tk):
 
         def resized(e):
             cv.config(scrollregion=(0, 0, e.width, e.height))
+            y = getattr(cv, "_pending_y", None)
+            if y is not None:
+                cv._pending_y = None
+                cv.yview_moveto(y)
             cv.after_idle(sync)
         inner.bind("<Configure>", resized)
         cv.bind("<Configure>", lambda e: cv.after_idle(sync))
@@ -5260,30 +5501,28 @@ class DeskCal(tk.Tk):
             for i in range(len(SIZES))]
         self.seg(box, self.t("size"), sizes,
                  lambda i: self.set_compact() if i < 0 else self.set_size(i))
-        if self.week_ranges:
-            # 이번 주가 몇 주차인지: − / + 로 맞춘다. 单/双은 번호의 홀짝을 따른다.
-            tk.Label(box, text=self.t("week_now"), bg=CARD, fg=MUTED, font=self.f(11), anchor="w"
-                     ).pack(fill="x", pady=(self.px(12), self.px(5)))
-            wrow = tk.Frame(box, bg=CARD)
-            wrow.pack(fill="x")
-            off_bg = mix(CARD, FG, 0.13)
-            for text, delta in (("−", -1), (None, 0), ("+", 1)):
-                if text is None:
-                    tk.Label(wrow, text=self.week_label(self.today), bg=ACCENT, fg=ACCENT_INK,
-                             font=self.f(12, True), padx=self.px(12), pady=self.px(6)
-                             ).pack(side="left", padx=(0, self.px(5)))
-                    continue
-                b = tk.Label(wrow, text=text, bg=off_bg, fg=FG, font=self.f(12, True),
-                             padx=self.px(13), pady=self.px(6), cursor="hand2")
-                b.pack(side="left", padx=(0, self.px(5)))
-                b.bind("<Button-1>", lambda e, dd=delta: self.step_week(dd))
-                b.bind("<Enter>", lambda e: e.widget.config(bg=mix(CARD, FG, 0.24)), add="+")
-                b.bind("<Leave>", lambda e: e.widget.config(bg=off_bg), add="+")
-            if self.week_no(self.today) is None:
-                tk.Label(box, text=self.t("week_unset_hint"), bg=CARD, fg=DIM, font=self.f(10),
-                         anchor="w", justify="left", wraplength=self.panel_w - self.px(16)
-                         ).pack(fill="x", pady=(self.px(5), 0))
-        else:
+        # 이번 주가 몇 주차인지: − / + 로 맞춘다. 单/双은 번호의 홀짝을 따른다.
+        tk.Label(box, text=self.t("week_now"), bg=CARD, fg=MUTED, font=self.f(11), anchor="w"
+                 ).pack(fill="x", pady=(self.px(12), self.px(5)))
+        wrow = tk.Frame(box, bg=CARD)
+        wrow.pack(fill="x")
+        off_bg = mix(CARD, FG, 0.13)
+        for text, delta in (("−", -1), (None, 0), ("+", 1)):
+            if text is None:
+                tk.Label(wrow, text=self.week_label(self.today), bg=ACCENT, fg=ACCENT_INK,
+                         font=self.f(12, True), padx=self.px(12), pady=self.px(6)
+                         ).pack(side="left", padx=(0, self.px(5)))
+                continue
+            b = tk.Label(wrow, text=text, bg=off_bg, fg=FG, font=self.f(12, True),
+                         padx=self.px(13), pady=self.px(6), cursor="hand2")
+            b.pack(side="left", padx=(0, self.px(5)))
+            b.bind("<Button-1>", lambda e, dd=delta: self.step_week(dd))
+            b.bind("<Enter>", lambda e: e.widget.config(bg=mix(CARD, FG, 0.24)), add="+")
+            b.bind("<Leave>", lambda e: e.widget.config(bg=off_bg), add="+")
+        if self.week_no(self.today) is None:
+            tk.Label(box, text=self.t("week_unset_hint"), bg=CARD, fg=DIM, font=self.f(10),
+                     anchor="w", justify="left", wraplength=self.panel_w - self.px(16)
+                     ).pack(fill="x", pady=(self.px(5), 0))
             odd = self.is_odd_week(self.today)
             self.seg(box, self.t("parity"),
                      [(True, self.t("set_odd"), odd), (False, self.t("set_even"), not odd)],

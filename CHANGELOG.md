@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.3 — 2026-12-01
+
+### Added
+
+- **Custom course deadlines.** Under **Exams · Deadlines** on the Timetable tab, click
+  **+ Add DDL** to add any number of custom deadlines per course (presentations, essays,
+  labs, quizzes) with their own title, date and time/note. They appear on the calendar, in
+  Upcoming, in `.ics` exports, and support completion checkboxes and `Ctrl+Z` undo.
+
+### Changed
+
+- **Semester week numbers always available.** The **This week** (`−` / `+`) control in
+  settings is now always shown regardless of whether **Week ranges** is enabled. Once set,
+  the current week number appears in the Timetable title, calendar gutter, day panel, and
+  Compact mode title.
+
+### Fixed
+
+- Adding a custom deadline keeps the Timetable panel scrolled to the new item instead of
+  jumping back to the top, and shows an inline **Saved** indicator on the section header.
+
 ## 1.3.2 — 2026-11-14
 
 ### Changed
