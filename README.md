@@ -11,7 +11,7 @@
 [![License](https://img.shields.io/github/license/HANSEIDON/DeskCal)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/HANSEIDON/DeskCal/total)](https://github.com/HANSEIDON/DeskCal/releases)
 
-[![PKU ISOP](https://img.shields.io/badge/PKU%20ISOP-Powered%20%E2%80%A2%20Timetable%20Import-1a1a1a?style=for-the-badge&labelColor=8A0011)](#-import-your-pku-timetable)
+[![PKU ISOP](https://img.shields.io/badge/PKU%20ISOP-Powered%20%E2%80%A2%20Timetable%20Import-1a1a1a?style=for-the-badge&labelColor=8A0011)](#import-your-pku-timetable)
 
 ---
 
@@ -28,29 +28,45 @@ your computer, and it needs no account.
 
 > DeskCal is powered by Peking University's official data platform (ISOP), so it can load your real timetable and exam dates straight from the university instead of you typing them in.
 
+<details>
+<summary><b>한국어 요약</b></summary>
+<br>
+
+**DeskCal**은 바탕화면 위에 항상 떠 있는 북경대학교 학생용 달력·시간표 위젯입니다. 마감일, 시험, 选课 일정과 주간 시간표를 한눈에 볼 수 있고, 북경대 공식 데이터 플랫폼(ISOP)에서 실제 시간표와 시험 일정을 바로 불러옵니다. 홀수/짝수 주 수업, `.ics` 내보내기, 영어·한국어·중국어를 지원하며, 데이터는 내 컴퓨터에만 저장되고 계정이 필요 없습니다. [Releases](https://github.com/HANSEIDON/DeskCal/releases/latest)에서 `Setup.exe`를 받아 실행하면 됩니다 (Windows 10/11, 관리자 권한 불필요).
+
+</details>
+
+<details>
+<summary><b>中文简介</b></summary>
+<br>
+
+**DeskCal** 是一款常驻 Windows 桌面的日历与课表小组件，专为北京大学学生设计。截止日期、考试、选课时间和每周课表一目了然，并可通过北京大学数据共享开放服务平台（ISOP）直接导入你的真实课表和考试安排。支持单双周、导出 `.ics`、英文／韩文／中文界面；所有数据仅保存在本机，无需注册账号。从 [Releases](https://github.com/HANSEIDON/DeskCal/releases/latest) 下载 `Setup.exe` 运行即可（Windows 10/11，无需管理员权限）。
+
+</details>
+
 ![Calendar view, dark theme](docs/calendar-dark.png)
 
-## ✨ Features
+## Features
 
-- 🎓 **Import your PKU timetable** straight from the university through the official ISOP
-  platform — review what changed, then apply ([details](#-import-your-pku-timetable)).
-- 📅 **Calendar with notes**: click a day and type. Color it, tick it off, edit in place.
+- **Import your PKU timetable** straight from the university through the official ISOP
+  platform — review what changed, then apply ([details](#import-your-pku-timetable)).
+- **Calendar with notes**: click a day and type. Color it, tick it off, edit in place.
   Add a time ("Dentist 3pm"), repeat it weekly, or stretch it over several days.
-- ⏰ **Upcoming deadlines** with D-day badges. Orange within a week, red for today and tomorrow.
-- 🗓️ **Timetable**: 5-day (Mon–Fri) or 7-day (Mon–Sun) view, 12 periods on PKU's schedule. The current class is highlighted.
-- 🔁 **Odd / even weeks and week ranges** (单周 / 双周, `1-8`, `1,3,5`). One slot can hold different classes on different weeks; classes not meeting this week are shown dashed.
-- 📝 **Exams on the calendar**: midterm, final and project deadlines per course appear on the
+- **Upcoming deadlines** with D-day badges. Orange within a week, red for today and tomorrow.
+- **Timetable**: 5-day (Mon–Fri) or 7-day (Mon–Sun) view, 12 periods on PKU's schedule. The current class is highlighted.
+- **Odd / even weeks and week ranges** (单周 / 双周, `1-8`, `1,3,5`). One slot can hold different classes on different weeks; classes not meeting this week are shown dashed.
+- **Exams on the calendar**: midterm, final and project deadlines per course appear on the
   calendar and in Upcoming.
-- 🪟 **Always on the desktop**, even after Win+D. Frosted-glass look, dark and light themes.
-- 🌐 **English / 한국어 / 中文**, with a bundled font so CJK text renders cleanly.
-- 📤 **Export** to Google / Outlook / Apple Calendar (.ics), or back everything up to one file.
-- 🪶 **Compact mode**: just today's classes, events and what's coming up.
-- 💾 **Autosave and Ctrl+Z.** Light on resources: about 75 MB of memory and under 1% of one CPU core when idle ([details](#-performance)).
+- **Always on the desktop**, even after Win+D. Frosted-glass look, dark and light themes.
+- **English / 한국어 / 中文**, with a bundled font so CJK text renders cleanly.
+- **Export** to Google / Outlook / Apple Calendar (.ics), or back everything up to one file.
+- **Compact mode**: just today's classes, events and what's coming up.
+- **Autosave and Ctrl+Z.** Light on resources: about 73 MB of memory and under 1% of one CPU core when idle ([details](#performance)).
 
 ![Timetable view, dark theme](docs/timetable-dark.png)
 
 
-## 🚀 Install
+## Install
 
 > **Windows 10 / 11 only.** DeskCal uses Windows APIs and won't run on macOS or Linux.
 
@@ -89,7 +105,7 @@ DeskCal starts with Windows by default, quietly behind your windows. To stop tha
 **⚙ → Start with Windows**. The setting is an entry in your user's `Run` registry key (no
 admin rights needed), and turning it off removes the entry.
 
-## 🎓 Import your PKU timetable
+## Import your PKU timetable
 
 ![Registered PKU ISOP app](https://img.shields.io/badge/PKU%20ISOP-registered%20app-A51C30?style=flat-square)
 
@@ -112,7 +128,7 @@ and nothing is uploaded.
 > DeskCal communicates directly and securely with Peking University over encrypted HTTPS. There are no intermediate servers or analytics, and all credentials remain solely on your local computer.
 > Under confidentiality agreements with the university, the integration component is included only in the official release package rather than the open-source repository.
 
-## 🖱️ How to use
+## How to use
 
 | To | Do |
 | --- | --- |
@@ -137,7 +153,7 @@ and nothing is uploaded.
 Settings also has language, theme, background, size (including **Compact**), export and
 backup. After two idle minutes, the calendar jumps back to today.
 
-## 💾 Your data
+## Your data
 
 All data stays on your computer. Open the folder with **⚙ → Open data folder**.
 
@@ -174,12 +190,13 @@ add 12 entries to `config.json`:
   **Update to … and restart**; DeskCal downloads the installer, verifies it and restarts.
   (Zip version: quit DeskCal and replace the `DeskCal` folder.) Your data is kept, because
   it's stored in `%LOCALAPPDATA%\DeskCal`.
-- **Uninstall:** turn off **Start with Windows**, quit, and delete the `DeskCal` folder. To
-  remove your data too, delete `%LOCALAPPDATA%\DeskCal`. DeskCal changes nothing else on
-  your system.
+- **Uninstall:** first turn off **Start with Windows** and quit DeskCal. If you used the
+  installer, open **Windows Settings → Apps → Installed apps**, find **DeskCal** and click
+  **Uninstall**. For the zip version, delete the `DeskCal` folder. To remove your data too, delete
+  `%LOCALAPPDATA%\DeskCal`. DeskCal changes nothing else on your system.
 </details>
 
-## ⚡ Performance
+## Performance
 
 DeskCal is built to sit on your desktop all day without you noticing it.
 
@@ -195,6 +212,8 @@ Measured on Windows 11 with an Intel Core Ultra 7 258V and 32 GB RAM, using a fr
 with no data and the default glass background. Choosing **Background → Solid** uses a
 little less memory and CPU.
 
+Download sizes for the current release (1.3.3): 32.7 MB installer (`Setup.exe`), 40.5 MB zip.
+
 While idle, DeskCal only checks whether *Show desktop* (Win+D) was pressed and whether the
 wallpaper changed. Both checks take well under a millisecond, and the glass is only redrawn
 when something actually changes, so the effect on battery life is negligible.
@@ -205,7 +224,7 @@ To measure on your own machine, quit DeskCal and run:
 powershell -ExecutionPolicy Bypass -File tools\benchmark.ps1
 ```
 
-## 🛠️ Development
+## Development
 
 A single file, `deskcal.py`, using tkinter and Win32 calls via `ctypes`. Only the standard
 library is used.
@@ -226,11 +245,11 @@ This builds `dist/DeskCal-<version>-windows-x64.zip` and its `.sha256` file, com
 `deskcal.py` to machine code with [Nuitka](https://nuitka.net) in an isolated `.build-venv`.
 The open-source build has no 课表 import (see the note above).
 
-## 📝 Changelog
+## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
 
-## 📄 License
+## License
 
 [MIT](LICENSE). Bundled third-party components (Noto Sans CJK SC font, Python runtime,
 Tcl/Tk) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
