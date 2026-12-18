@@ -1081,7 +1081,7 @@ struct DeskCalApp {
 
         if (!compact) {
             // 2. View Switcher Segmented Control: [ 日历 | 课表 ]
-            float segW = px(52);
+            float segW = std::max(px(52), std::max(measure_text_w(lp.cal, fBtn), measure_text_w(lp.tt, fBtn)) + px(18));
             float trackW = segW * 2 + segPad * 2;
             D2D1_RECT_F trc = { bx - trackW, by0, bx, by0 + bh };
             fill_round(trc, ctrlR, col.track);
@@ -1928,7 +1928,7 @@ struct DeskCalApp {
         // Action row (Add / Remove / + Another class here)
         float rx = x1;
         if (hasExisting) {
-            float dw = px(78);
+            float dw = std::max(px(78), measure_text_w(lp.del_class, fSmallBold) + px(18));
             D2D1_RECT_F drc = { rx - dw, y, rx, y + px(26) };
             int dIdx = add_hit(drc, HitKind::TtDelBtn);
             fill_round(drc, px(6), hoverIdx == dIdx ? col.bd : col.track);
