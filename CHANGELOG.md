@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.0 — 2026-12-18
+
+### Changed
+
+- **Native C++17 / Direct2D engine rewrite.** Replaced the Python/Tkinter UI with a standalone
+  native C++17 (Win32 + Direct2D + DirectWrite) engine (~0.9 MB executable, instant startup,
+  zero external runtime dependencies) while keeping 100% compatibility with existing
+  `%LOCALAPPDATA%\DeskCal` user data and DPAPI-encrypted PKU ISOP tokens.
+- **True per-pixel alpha transparency (5 background modes).** Added fully transparent (`Bare`)
+  and semi-transparent (`Tint`) modes alongside `Clear`, `Soft`, and `Solid` across the entire
+  widget — calendar, timetable, side panel, settings, and compact mode — with smooth hardware
+  dragging and instant view switching.
+- **Refined UI & interaction.** Updated to unified segmented toolbar controls, single-pass
+  hairline calendar grid with subtle weekend tints, merged multi-cell timetable drag selection,
+  checkbox hover previews, auto-sized word-wrapped PKU ISOP modal sheets, and single-month
+  touchpad scroll gesture handling.
+
 ## 1.3.3 — 2026-12-01
 
 ### Added

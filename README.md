@@ -8,6 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/HANSEIDON/DeskCal)](https://github.com/HANSEIDON/DeskCal/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
+![Engine](https://img.shields.io/badge/C%2B%2B17-Direct2D-5C2D91)
 [![License](https://img.shields.io/github/license/HANSEIDON/DeskCal)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/HANSEIDON/DeskCal/total)](https://github.com/HANSEIDON/DeskCal/releases)
 
@@ -15,8 +16,8 @@
 
 ---
 
-### [⬇️ **Download DeskCal 1.3.3 (Setup.exe)**](https://github.com/HANSEIDON/DeskCal/releases/latest)
-**Windows 10 / 11** · 1-Click Installer (~32 MB) · No Administrator Rights Required
+### [⬇️ **Download DeskCal 2.0.0 (Setup.exe)**](https://github.com/HANSEIDON/DeskCal/releases/latest)
+**Windows 10 / 11** · 1-Click Installer (~24 MB) · No Administrator Rights Required
 
 ---
 
@@ -57,11 +58,11 @@ your computer, and it needs no account.
 - **Odd / even weeks and week ranges** (单周 / 双周, `1-8`, `1,3,5`). One slot can hold different classes on different weeks; classes not meeting this week are shown dashed.
 - **Exams on the calendar**: midterm, final and project deadlines per course appear on the
   calendar and in Upcoming.
-- **Always on the desktop**, even after Win+D. Frosted-glass look, dark and light themes.
+- **Always on the desktop**, even after Win+D. Per-pixel transparent glass (5 background modes from fully transparent to solid), dark and light themes.
 - **English / 한국어 / 中文**, with a bundled font so CJK text renders cleanly.
 - **Export** to Google / Outlook / Apple Calendar (.ics), or back everything up to one file.
 - **Compact mode**: just today's classes, events and what's coming up.
-- **Autosave and Ctrl+Z.** Light on resources: about 73 MB of memory and under 1% of one CPU core when idle ([details](#performance)).
+- **Autosave and Ctrl+Z.** Native C++17 / Direct2D engine — 0.9 MB executable, ~38 MB private memory, and ~0.3% of one CPU core when idle ([details](#performance)).
 
 ![Timetable view, dark theme](docs/timetable-dark.png)
 
@@ -198,52 +199,40 @@ add 12 entries to `config.json`:
 
 ## Performance
 
-DeskCal is built to sit on your desktop all day without you noticing it.
+DeskCal 2.0 is built on a native C++17 (Win32 + Direct2D + DirectWrite) engine to sit on your desktop all day without you noticing it.
 
-| | DeskCal 1.2.1 (exe) |
+| | DeskCal 2.0.0 (Native C++17) |
 | --- | --- |
-| Startup | about 1 second |
-| Memory | about 73 MB |
-| CPU while idle | 0.4 % of one core |
-| Network | once a day, asks GitHub for the latest version number (nothing is sent; turn it off in **⚙**). Otherwise only the official PKU ISOP server when importing 课表 |
-| Download / on disk | 40.0 MB zip / 65 MB folder, of which 32 MB is the CJK font |
+| Startup | about 0.5 seconds |
+| Memory | about 38 MB private (~82 MB working set with Direct2D & CJK font) |
+| CPU while idle | 0.3 % of one core |
+| Network | once on launch, asks GitHub for the latest version number (nothing is sent; turn it off in **⚙**). Otherwise only the official PKU ISOP server when importing 课表 |
+| Download / on disk | 23.8 MB Setup.exe / 26.9 MB zip / 32.8 MB folder (0.9 MB `DeskCal.exe` + 31.9 MB bundled CJK font) |
 
-Measured on Windows 11 with an Intel Core Ultra 7 258V and 32 GB RAM, using a fresh copy
-with no data and the default glass background. Choosing **Background → Solid** uses a
-little less memory and CPU.
+Measured on Windows 11 with an Intel Core Ultra 7 258V and 32 GB RAM using the default glass background.
+Download sizes for the current release (2.0.0): 23.8 MB installer (`Setup.exe`), 26.9 MB zip.
 
-Download sizes for the current release (1.3.3): 32.7 MB installer (`Setup.exe`), 40.5 MB zip.
-
-While idle, DeskCal only checks whether *Show desktop* (Win+D) was pressed and whether the
-wallpaper changed. Both checks take well under a millisecond, and the glass is only redrawn
-when something actually changes, so the effect on battery life is negligible.
-
-To measure on your own machine, quit DeskCal and run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\benchmark.ps1
-```
+While idle, DeskCal only checks whether *Show desktop* (Win+D) was pressed and uses hardware-composited per-pixel alpha transparency, so dragging and view transitions stay completely smooth with negligible battery impact.
 
 ## Development
 
-A single file, `deskcal.py`, using tkinter and Win32 calls via `ctypes`. Only the standard
-library is used.
+The native Windows client lives in `native/` (C++17, Win32 + Direct2D + DirectWrite, zero external runtime dependencies).
 
 ```bash
-python tests/test_deskcal.py        # unit tests (temporary folders, never your data)
-python tests/real_input_check.py    # drives the real mouse and keyboard briefly
-python tests/make_screenshots.py    # regenerates docs/ images from demo data
+cd native
+g++ -std=c++17 -O2 tests/test_core.cpp -lole32 -lwinhttp -ladvapi32 -lcomdlg32 -o tests/test_core.exe
+tests\test_core.exe    # unit tests (temporary folders, never your data)
 ```
 
 ### Building the exe
 
 ```bash
-python tools/build.py
+cd native
+build.bat
 ```
 
-This builds `dist/DeskCal-<version>-windows-x64.zip` and its `.sha256` file, compiling
-`deskcal.py` to machine code with [Nuitka](https://nuitka.net) in an isolated `.build-venv`.
-The open-source build has no 课表 import (see the note above).
+This compiles `native/src/main.cpp` and `native/src/resource.rc` with MinGW-w64 `g++` into a standalone `DeskCalNative.exe`.
+The open-source build has no 课表 signing key (see the note above).
 
 ## Changelog
 

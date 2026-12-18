@@ -5,9 +5,15 @@ __pycache__/
 *.pyc
 *.pyd
 
-# exe build (tools/build.py)
+# exe build (tools/build.py & native/)
 build/
 dist/
 .build-venv/
 mingw.zip
 mingw*/
+native/src/isop_secret_local.hpp
+native/*.exe
+native/*.o
+native/*.res
+native/dist/
+native/tests/*.exe
